@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Veriti Clicker</title>
+<script src="https://telegram.org"></script>
+<style>
+  * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+  body { margin: 0; background: #0f0f14; color: #fff; font-family: 'Segoe UI', sans-serif; display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+  .top-bar { display: flex; justify-content: space-between; align-items: center; padding: 14px 20px 5px; font-size: 13px; color: #9a9aa5; }
+  .nick-badge { background: #1e1e28; border: 1px solid #2e2e3d; color: #fff; padding: 5px 12px; border-radius: 20px; font-weight: 700; font-size: 13px; }
+  .league-badge { background: #1e1e28; padding: 5px 12px; border-radius: 20px; color: #ffd60a; font-weight: 700; border: 1px solid rgba(255,214,10,0.3); cursor: pointer; }
+  .header { text-align: center; padding: 6px 15px; }
+  .balance { font-size: 46px; font-weight: 900; color: #ffd60a; text-shadow: 0 0 25px rgba(255, 214, 10, 0.35); letter-spacing: -1px; }
+  .sub-stats { display: flex; justify-content: center; gap: 14px; font-size: 13px; font-weight: 700; margin-top: 4px; }
+  .profit-hr { color: #4cd964; }
+  .mult-tag { color: #ff9f0a; }
+  .tap-milestone { font-size: 12px; color: #8e8e93; margin-top: 5px; }
+  .click-area { flex: 1; display: flex; align-items: center; justify-content: center; position: relative; }
+  .smile-btn { width: 235px; height: 235px; border-radius: 50%; cursor: pointer; transition: transform 0.07s ease; box-shadow: 0 15px 45px rgba(255, 204, 0, 0.25); }
+  .smile-btn:active { transform: scale(0.91); }
+  .float-num { position: absolute; font-size: 28px; font-weight: 900; color: #fff; pointer-events: none; animation: flyUp 0.75s ease-out forwards; text-shadow: 0 2px 10px rgba(0,0,0,0.7); }
+  @keyframes flyUp { 0% { opacity: 1; transform: translateY(0) scale(1); } 100% { opacity: 0; transform: translateY(-115px) scale(1.25); } }
+  .energy-bar { padding: 0 22px 14px; }
+  .energy-text { display: flex; justify-content: space-between; font-size: 13px; font-weight: 700; margin-bottom: 6px; color: #ffd60a; }
+  .progress { width: 100%; height: 9px; background: #252530; border-radius: 10px; overflow: hidden; }
+  .progress-fill { height: 100%; background: linear-gradient(90deg, #ff9500, #ffd60a); width: 100%; transition: width 0.15s; }
+  .nav { display: flex; background: #181820; padding: 8px 10px; gap: 8px; border-top: 1px solid #262632; }
+  .nav button { flex: 1; background: #242430; border: none; color: #ccc; padding: 11px 6px; border-radius: 12px; font-size: 13px; font-weight: 700; cursor: pointer; }
+  .nav button.active { background: #ffd60a; color: #000; }
+  .modal { display: none; position: fixed; inset: 0 0 60px 0; background: #0f0f14; padding: 18px; overflow-y: auto; z-index: 10; }
+  .modal.open { display: block; }
+  .modal h2 { margin-top: 0; font-size: 22px; }
+  .card { background: #181822; padding: 14px; border-radius: 14px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; border: 1px solid #242432; }
+  .card.active-league { border: 1.5px solid #ffd60a; background: #1f1d14; }
+  .card-info b { font-size: 15px; display: block; margin-bottom: 3px; }
+  .card-info span { color: #8e8e93; font-size: 12px; }
+  .buy-btn { background: #ffd60a; color: #000; border: none; padding: 9px 14px; border-radius: 10px; font-weight: 800; font-size: 13px; cursor: pointer; min-width: 82px; }
+  .buy-btn:disabled { background: #2c2c38; color: #666; }
+  .nick-overlay { position: fixed; inset: 0; background: rgba(10,10,15,0.96); z-index: 50; display: flex; align-items: center; justify-content: center; padding: 20px; }
+  .nick-box { background: #181822; padding: 24px; border-radius: 18px; width: 100%; max-width: 340px; text-align: center; border: 1px solid #2c2c3a; }
+  .nick-box input { width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #3a3a4a; background: #0f0f14; color: #fff; font-size: 16px; margin: 12px 0 8px; text-align: center; outline: none; }
+  .nick-box input:focus { border-color: #ffd60a; }
+  .nick-err { color: #ff453a; font-size: 12px; min-height: 16px; margin-bottom: 10px; font-weight: 600; }
+</style>
+</head>
+<body>
+<div class="nick-overlay" id="nickOverlay" style="display:none">
+  <div class="nick-box">
+    <h2 style="margin:0 0 6px">🔒 Закрепи свой ник</h2>
+    <div style="font-size:13px;color:#8e8e93">Ник закрепляется за тобой навсегда и его не сможет занять другой игрок</div>
+    <input type="text" id="nickInput" maxlength="18" placeholder="Введи уникальный ник...">
+    <div class="nick-err" id="nickErr"></div>
+    <button class="buy-btn" style="width:100%;padding:12px;font-size:15px" onclick="saveNick()">Занять ник</button>
+  </div>
+</div>
+<div class="top-bar">
+  <span class="nick-badge">🔒 <span id="userName">Игрок</span></span>
+  <span class="league-badge" id="leagueBadge" onclick="openTab('top', document.getElementById('navTop'))">🥉 Бронза</span>
+</div>
+<div class="header">
+  <div class="balance" id="balance">0</div>
+  <div class="sub-stats">
+    <span class="profit-hr">+<span id="perSec">0</span> / сек</span>
+    <span class="mult-tag">Множитель тапа: x<span id="tapMult">1</span></span>
+  </div>
+  <div class="tap-milestone">Тапов: <b id="totalTaps">0</b> (до след. x2: <b id="nextMilestone">1000</b>)</div>
+</div>
+<div class="click-area">
+  <svg class="smile-btn" id="smileBtn" viewBox="0 0 200 200">
+    <circle cx="100" cy="100" r="98" fill="#eac100"/>
+    <ellipse cx="72" cy="76" rx="8" ry="15" fill="#000"/>
+    <ellipse cx="128" cy="76" rx="8" ry="15" fill="#000"/>
+    <path d="M 42 115 Q 100 175 158 115" fill="none" stroke="#000" stroke-width="8" stroke-linecap="round"/>
+    <path d="M 38 112 L 48 120 M 162 112 L 152 120" stroke="#000" stroke-width="5" stroke-linecap="round"/>
+  </svg>
+</div>
+<div class="energy-bar">
+  <div class="energy-text"><span>⚡ Энергия</span><span id="energyText">500 / 500</span></div>
+  <div class="progress"><div class="progress-fill" id="energyFill"></div></div>
+</div>
+<div class="modal" id="shopModal">
+  <h2>🚀 Прокачка</h2>
+  <div class="card">
+    <div class="card-info"><b>👆 Сила тапа (+1 база)</b><span>Уровень: <b id="tapLvl">1</b></span></div>
+    <button class="buy-btn" id="buyTapBtn" onclick="buyUpgrade('tap')">100</button>
+  </div>
+  <div class="card">
+    <div class="card-info"><b>⚡ Запас энергии (+250)</b><span>Уровень: <b id="energyLvl">1</b></span></div>
+    <button class="buy-btn" id="buyEnergyBtn" onclick="buyUpgrade('energy')">150</button>
+  </div>
+  <div class="card">
+    <div class="card-info"><b>🔋 Регенерация (+2/сек)</b><span>Уровень: <b id="regenLvl">1</b></span></div>
+    <button class="buy-btn" id="buyRegenBtn" onclick="buyUpgrade('regen')">200</button>
+  </div>
+  <h2 style="margin-top:20px">🏭 Авто-майнинг</h2>
+  <div class="card">
+    <div class="card-info"><b>🙂 Ферма смайлов (+5/сек)</b><span>Куплено: <b id="farmLvl">0</b></span></div>
+    <button class="buy-btn" id="buyFarmBtn" onclick="buyUpgrade('farm')">250</button>
+  </div>
+  <div class="card">
+    <div class="card-info"><b>🚀 Мем-токен (+25/сек)</b><span>Куплено: <b id="memeLvl">0</b></span></div>
+    <button class="buy-btn" id="buyMemeBtn" onclick="buyUpgrade('meme')">1200</button>
+  </div>
+  <div class="card">
+    <div class="card-info"><b>🏦 Банк позитива (+120/сек)</b><span>Куплено: <b id="bankLvl">0</b></span></div>
+    <button class="buy-btn" id="buyBankBtn" onclick="buyUpgrade('bank')">5000</button>
+  </div>
+</div>
+<div class="modal" id="questsModal">
+  <h2>🎁 Задания</h2>
+  <div id="questsList"></div>
+</div>
+<div class="modal" id="topModal">
+  <h2>🏆 Рейтинг Лиг</h2>
+  <div id="leagueList"></div>
+</div>
+<div class="nav">
+  <button class="active" onclick="openTab('game', this)">🙂 Тапать</button>
+  <button onclick="openTab('shop', this)">🚀 Бусты</button>
+  <button onclick="openTab('quests', this)">🎁 Бонусы</button>
+  <button id="navTop" onclick="openTab('top', this)">🏆 Лига</button>
+</div>
+<script>
+const tg = window.Telegram ? window.Telegram.WebApp : null;
+if (tg) { tg.expand(); tg.ready(); }
+const LEAGUES = [
+  { name: '🥉 Бронзовая лига', min: 0 },
+  { name: '🥈 Серебряная лига', min: 5000 },
+  { name: '🥇 Золотая лига', min: 25000 },
+  { name: '💎 Алмазная лига', min: 100000 },
+  { name: '👑 Абсолютный Veriti', min: 500000 }
+];
+const playerId = (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) ? String(tg.initDataUnsafe.user.id) : (localStorage.getItem('veritiPlayerId') || ('u_' + Math.random().toString(36).slice(2, 10)));
+localStorage.setItem('veritiPlayerId', playerId);
+let takenNicks = JSON.parse(localStorage.getItem('veritiTakenNicks')) || {};
+let state = JSON.parse(localStorage.getItem('veritiClickerSave')) || {
+  nick: '', score: 0, totalTaps: 0,
+  tapPower: 1, tapLvl: 1, tapCost: 100,
+  energy: 500, maxEnergy: 500, energyLvl: 1, energyCost: 150,
+  regen: 2, regenLvl: 1, regenCost: 200,
+  farmLvl: 0, farmCost: 250,
+  memeLvl: 0, memeCost: 1200,
+  bankLvl: 0, bankCost: 5000,
+  claimed: {}
+};
+if (!state.nick) { document.getElementById('nickOverlay').style.display = 'flex'; }
+function saveNick() {
+  if (state.nick) return;
+  const raw = document.getElementById('nickInput').value.trim();
+  const errEl = document.getElementById('nickErr');
+  if (raw.length < 3) { errEl.innerText = 'Минимум 3 символа!'; return; }
+  const key = raw.toLowerCase();
+  if (takenNicks[key] && takenNicks[key] !== playerId) { errEl.innerText = 'Этот ник уже занят другим игроком!'; return; }
+  takenNicks[key] = playerId;
+  localStorage.setItem('veritiTakenNicks', JSON.stringify(takenNicks));
+  state.nick = raw;
+  document.getElementById('nickOverlay').style.display = 'none';
+  save(); render(); renderLeagues();
+}
+function getTapMultiplier() {
+  const milestones = Math.floor(state.totalTaps / 1000);
+  return milestones === 0 ? 1 : milestones * 2;
+}
+function getPassiveIncome() {
+  return state.farmLvl * 5 + state.memeLvl * 25 + state.bankLvl * 120;
+}
+function getCurrentLeagueIndex(s) {
+  let idx = 0;
+  for (let i = 0; i < LEAGUES.length; i++) { if (s >= LEAGUES[i].min) idx = i; }
+  return idx;
+}
+function save() { localStorage.setItem('veritiClickerSave', JSON.stringify(state)); }
+function render() {
+  const mult = getTapMultiplier();
+  const nextM = (Math.floor(state.totalTaps / 1000) + 1) * 1000;
+  document.getElementById('userName').innerText = state.nick || 'Игрок';
+  document.getElementById('balance').innerText = Math.floor(state.score).toLocaleString('ru-RU');
+  document.getElementById('perSec').innerText = getPassiveIncome().toLocaleString('ru-RU');
+  document.getElementById('tapMult').innerText = mult;
+  document.getElementById('totalTaps').innerText = state.totalTaps.toLocaleString('ru-RU');
+  document.getElementById('nextMilestone').innerText = nextM.toLocaleString('ru-RU');
+  document.getElementById('leagueBadge').innerText = LEAGUES[getCurrentLeagueIndex(state.score)].name;
+  document.getElementById('energyText').innerText = Math.floor(state.energy) + ' / ' + state.maxEnergy;
+  document.getElementById('energyFill').style.width = (state.energy / state.maxEnergy * 100) + '%';
+  document.getElementById('tapLvl').innerText = state.tapLvl;
+  document.getElementById('buyTapBtn').innerText = state.tapCost;
+  document.getElementById('buyTapBtn').disabled = state.score < state.tapCost;
+  document.getElementById('energyLvl').innerText = state.energyLvl;
+  document.getElementById('buyEnergyBtn').innerText = state.energyCost;
+  document.getElementById('buyEnergyBtn').disabled = state.score < state.energyCost;
+  document.getElementById('regenLvl').innerText = state.regenLvl;
+  document.getElementById('buyRegenBtn').innerText = state.regenCost;
+  document.getElementById('buyRegenBtn').disabled = state.score < state.regenCost;
+  document.getElementById('farmLvl').innerText = state.farmLvl;
+  document.getElementById('buyFarmBtn').innerText = state.farmCost;
+  document.getElementById('buyFarmBtn').disabled = state.score < state.farmCost;
+  document.getElementById('memeLvl').innerText = state.memeLvl;
+  document.getElementById('buyMemeBtn').innerText = state.memeCost;
+  document.getElementById('buyMemeBtn').disabled = state.score < state.memeCost;
+  document.getElementById('bankLvl').innerText = state.bankLvl;
+  document.getElementById('buyBankBtn').innerText = state.bankCost;
+  document.getElementById('buyBankBtn').disabled = state.score < state.bankCost;
+}
+document.getElementById('smileBtn').addEventListener('pointerdown', (e) => {
+  if (state.energy < 1) return;
+  const mult = getTapMultiplier();
+  const gain = state.tapPower * mult;
+  state.score += gain;
+  state.totalTaps += 1;
+  state.energy = Math.max(0, state.energy - 1);
+  if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred('light');
+  const el = document.createElement('div');
+  el.className = 'float-num';
+  el.innerText = '+' + gain;
+  if (mult > 1) el.style.color = '#ffd60a';
+  el.style.left = (e.clientX - 18) + 'px';
+  el.style.top = (e.clientY - 30) + 'px';
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 750);
+  save(); render();
+});
+function buyUpgrade(type) {
+  if (type === 'tap' && state.score >= state.tapCost) {
+    state.score -= state.tapCost; state.tapPower += 1; state.tapLvl += 1; state.tapCost = Math.floor(state.tapCost * 1.75);
+  } else if (type === 'energy' && state.score >= state.energyCost) {
+    state.score -= state.energyCost; state.maxEnergy += 250; state.energy = state.maxEnergy; state.energyLvl += 1; state.energyCost = Math.floor(state.energyCost * 1.75);
+  } else if (type === 'regen' && state.score >= state.regenCost) {
+    state.score -= state.regenCost; state.regen += 2; state.regenLvl += 1; state.regenCost = Math.floor(state.regenCost * 1.85);
+  } else if (type === 'farm' && state.score >= state.farmCost) {
+    state.score -= state.farmCost; state.farmLvl += 1; state.farmCost = Math.floor(state.farmCost * 1.65);
+  } else if (type === 'meme' && state.score >= state.memeCost) {
+    state.score -= state.memeCost; state.memeLvl += 1; state.memeCost = Math.floor(state.memeCost * 1.65);
+  } else if (type === 'bank' && state.score >= state.bankCost) {
+    state.score -= state.bankCost; state.bankLvl += 1; state.bankCost = Math.floor(state.bankCost * 1.65);
+  }
+  save(); render();
+}
+const QUESTS = [
+  { id: 'q1', title: '👋 Приветственный бонус', reward: 500, check: () => true },
+  { id: 'q2', title: '👆 Сделать 1 000 тапов (первый x2)', reward: 2500, check: () => state.totalTaps >= 1000 },
+  { id: 'q3', title: '🏭 Купить первую ферму', reward: 2000, check: () => state.farmLvl >= 1 },
+  { id: 'q4', title: '👑 Достичь лиги Абсолютный Veriti', reward: 50000, check: () => state.score >= 500000 }
+];
+function renderQuests() {
+  document.getElementById('questsList').innerHTML = QUESTS.map(q => {
+    const done = state.claimed[q.id];
+    const ready = q.check();
+    return '<div class="card"><div class="card-info"><b>' + q.title + '</b><span>Награда: +' + q.reward + ' монет</span></div><button class="buy-btn" ' + (done || !ready ? 'disabled' : '') + ' onclick="claimQuest(\'' + q.id + '\',' + q.reward + ')">' + (done ? 'Забрано' : (ready ? 'Забрать' : 'В процессе')) + '</button></div>';
+  }).join('');
+}
+function claimQuest(id, reward) {
+  if (state.claimed[id]) return;
+  state.claimed[id] = true;
+  state.score += reward;
+  save(); renderQuests(); render();
+}
+function renderLeagues() {
+  const curIdx = getCurrentLeagueIndex(state.score);
+  document.getElementById('leagueList').innerHTML = LEAGUES.map((lg, i) => {
+    const isCurrent = i === curIdx;
+    const isPassed = i < curIdx;
+    const status = isCurrent ? '<div style="margin-top:8px;padding:8px 10px;background:#0f0f14;border-radius:8px;border:1px solid #ffd60a;display:flex;justify-content:space-between"><span>🔒 <b>' + (state.nick || 'Игрок') + '</b> (Вы здесь)</span><span style="color:#ffd60a;font-weight:800">' + Math.floor(state.score).toLocaleString('ru-RU') + '</span></div>' : '';
+    return '<div class="card ' + (isCurrent ? 'active-league' : '') + '" style="display:block"><div style="display:flex;justify-content:space-between;align-items:center"><b>' + lg.name + '</b><span style="color:' + (isPassed ? '#4cd964' : '#8e8e93') + ';font-size:13px;font-weight:700">' + (isPassed ? '✔ Пройдено' : 'от ' + lg.min.toLocaleString('ru-RU')) + '</span></div>' + status + '</div>';
+  }).join('');
+}
+function openTab(tab, btn) {
+  document.querySelectorAll('.nav button').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('shopModal').classList.toggle('open', tab === 'shop');
+  document.getElementById('questsModal').classList.toggle('open', tab === 'quests');
+  document.getElementById('topModal').classList.toggle('open', tab === 'top');
+  if (tab === 'quests') renderQuests();
+  if (tab === 'top') renderLeagues();
+  render();
+}
+setInterval(() => {
+  const passive = getPassiveIncome();
+  if (passive > 0) state.score += passive / 10;
+  if (state.energy < state.maxEnergy) state.energy = Math.min(state.maxEnergy, state.energy + state.regen / 10);
+  save(); render();
+}, 100);
+render();
+</script>
+</body>
+</html>
