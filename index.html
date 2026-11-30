@@ -43,20 +43,22 @@
   .nick-box input { width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #3a3a4a; background: #0f0f14; color: #fff; font-size: 16px; margin: 12px 0 8px; text-align: center; outline: none; }
   .nick-box input:focus { border-color: #ffd60a; }
   .nick-err { color: #ff453a; font-size: 12px; min-height: 16px; margin-bottom: 10px; font-weight: 600; }
+  .player-row { margin-top: 8px; padding: 8px 10px; background: #0f0f14; border-radius: 8px; display: flex; justify-content: space-between; font-size: 13px; border: 1px solid #262634; }
+  .player-row.me { border-color: #ffd60a; background: #1c1a10; }
 </style>
 </head>
 <body>
 <div class="nick-overlay" id="nickOverlay" style="display:none">
   <div class="nick-box">
     <h2 style="margin:0 0 6px">🔒 Закрепи свой ник</h2>
-    <div style="font-size:13px;color:#8e8e93">Ник закрепляется за тобой навсегда и его не сможет занять другой игрок</div>
+    <div style="font-size:13px;color:#8e8e93">Ник навсегда привяжется к аккаунту и его не сможет занять другой игрок</div>
     <input type="text" id="nickInput" maxlength="18" placeholder="Введи уникальный ник...">
     <div class="nick-err" id="nickErr"></div>
-    <button class="buy-btn" style="width:100%;padding:12px;font-size:15px" onclick="saveNick()">Занять ник</button>
+    <button class="buy-btn" id="nickSaveBtn" style="width:100%;padding:12px;font-size:15px" onclick="saveNick()">Занять ник</button>
   </div>
 </div>
 <div class="top-bar">
-  <span class="nick-badge">🔒 <span id="userName">Игрок</span></span>
+  <span class="nick-badge">🔒 <span id="userName">Загрузка...</span></span>
   <span class="league-badge" id="leagueBadge" onclick="openTab('top', document.getElementById('navTop'))">🥉 Бронза</span>
 </div>
 <div class="header">
@@ -113,8 +115,8 @@
   <div id="questsList"></div>
 </div>
 <div class="modal" id="topModal">
-  <h2>🏆 Рейтинг Лиг</h2>
-  <div id="leagueList"></div>
+  <h2>🏆 Живой рейтинг Лиг</h2>
+  <div id="leagueList">Загрузка игроков...</div>
 </div>
 <div class="nav">
   <button class="active" onclick="openTab('game', this)">🙂 Тапать</button>
@@ -123,6 +125,13 @@
   <button id="navTop" onclick="openTab('top', this)">🏆 Лига</button>
 </div>
 <script>
+const SB_URL = 'https://supabase.co';
+const SB_KEY = 'sb_publishable_7nqXWG_Ko4iGChWKIODBrg_Dn4kz-ti';
+const SB_HEADERS = {
+  'apikey': SB_KEY,
+  'Authorization': 'Bearer ' + SB_KEY,
+  'Content-Type': 'application/json'
+};
 const tg = window.Telegram ? window.Telegram.WebApp : null;
 if (tg) { tg.expand(); tg.ready(); }
 const LEAGUES = [
@@ -134,8 +143,7 @@ const LEAGUES = [
 ];
 const playerId = (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) ? String(tg.initDataUnsafe.user.id) : (localStorage.getItem('veritiPlayerId') || ('u_' + Math.random().toString(36).slice(2, 10)));
 localStorage.setItem('veritiPlayerId', playerId);
-let takenNicks = JSON.parse(localStorage.getItem('veritiTakenNicks')) || {};
-let state = JSON.parse(localStorage.getItem('veritiClickerSave')) || {
+let state = JSON.parse(localStorage.getItem('veritiCloudSave')) || {
   nick: '', score: 0, totalTaps: 0,
   tapPower: 1, tapLvl: 1, tapCost: 100,
   energy: 500, maxEnergy: 500, energyLvl: 1, energyCost: 150,
@@ -145,19 +153,71 @@ let state = JSON.parse(localStorage.getItem('veritiClickerSave')) || {
   bankLvl: 0, bankCost: 5000,
   claimed: {}
 };
-if (!state.nick) { document.getElementById('nickOverlay').style.display = 'flex'; }
-function saveNick() {
+let cloudPlayers = [];
+async function initCloud() {
+  try {
+    const res = await fetch(SB_URL + '/rest/v1/players?id=eq.' + encodeURIComponent(playerId), { headers: SB_HEADERS });
+    const rows = await res.json();
+    if (rows && rows.length > 0) {
+      state.nick = rows.nick;
+      if (rows.score > state.score) state.score = Number(rows.score);
+      if (rows.total_taps > state.totalTaps) state.totalTaps = Number(rows.total_taps);
+      save(); render();
+    } else if (!state.nick) {
+      document.getElementById('nickOverlay').style.display = 'flex';
+    } else {
+      await syncProgress();
+    }
+  } catch (e) {
+    if (!state.nick) document.getElementById('nickOverlay').style.display = 'flex';
+  }
+  fetchLeaderboard();
+}
+async function saveNick() {
   if (state.nick) return;
   const raw = document.getElementById('nickInput').value.trim();
   const errEl = document.getElementById('nickErr');
+  const btn = document.getElementById('nickSaveBtn');
   if (raw.length < 3) { errEl.innerText = 'Минимум 3 символа!'; return; }
-  const key = raw.toLowerCase();
-  if (takenNicks[key] && takenNicks[key] !== playerId) { errEl.innerText = 'Этот ник уже занят другим игроком!'; return; }
-  takenNicks[key] = playerId;
-  localStorage.setItem('veritiTakenNicks', JSON.stringify(takenNicks));
-  state.nick = raw;
-  document.getElementById('nickOverlay').style.display = 'none';
-  save(); render(); renderLeagues();
+  btn.disabled = true; btn.innerText = 'Проверка...'; errEl.innerText = '';
+  try {
+    const res = await fetch(SB_URL + '/rest/v1/players', {
+      method: 'POST',
+      headers: { ...SB_HEADERS, 'Prefer': 'return=representation' },
+      body: JSON.stringify({ id: playerId, nick: raw, score: Math.floor(state.score), total_taps: state.totalTaps })
+    });
+    if (!res.ok) {
+      errEl.innerText = 'Этот ник уже занят другим игроком!';
+      btn.disabled = false; btn.innerText = 'Занять ник';
+      return;
+    }
+    state.nick = raw;
+    document.getElementById('nickOverlay').style.display = 'none';
+    save(); render(); fetchLeaderboard();
+  } catch (e) {
+    errEl.innerText = 'Ошибка сети, попробуй еще раз';
+    btn.disabled = false; btn.innerText = 'Занять ник';
+  }
+}
+async function syncProgress() {
+  if (!state.nick) return;
+  try {
+    await fetch(SB_URL + '/rest/v1/players?id=eq.' + encodeURIComponent(playerId), {
+      method: 'PATCH',
+      headers: SB_HEADERS,
+      body: JSON.stringify({ score: Math.floor(state.score), total_taps: state.totalTaps })
+    });
+  } catch (e) {}
+}
+async function fetchLeaderboard() {
+  try {
+    const res = await fetch(SB_URL + '/rest/v1/players?select=id,nick,score&order=score.desc&limit=50', { headers: SB_HEADERS });
+    const data = await res.json();
+    if (Array.isArray(data)) {
+      cloudPlayers = data;
+      if (document.getElementById('topModal').classList.contains('open')) renderLeagues();
+    }
+  } catch (e) {}
 }
 function getTapMultiplier() {
   const milestones = Math.floor(state.totalTaps / 1000);
@@ -171,7 +231,7 @@ function getCurrentLeagueIndex(s) {
   for (let i = 0; i < LEAGUES.length; i++) { if (s >= LEAGUES[i].min) idx = i; }
   return idx;
 }
-function save() { localStorage.setItem('veritiClickerSave', JSON.stringify(state)); }
+function save() { localStorage.setItem('veritiCloudSave', JSON.stringify(state)); }
 function render() {
   const mult = getTapMultiplier();
   const nextM = (Math.floor(state.totalTaps / 1000) + 1) * 1000;
@@ -235,7 +295,7 @@ function buyUpgrade(type) {
   } else if (type === 'bank' && state.score >= state.bankCost) {
     state.score -= state.bankCost; state.bankLvl += 1; state.bankCost = Math.floor(state.bankCost * 1.65);
   }
-  save(); render();
+  save(); render(); syncProgress();
 }
 const QUESTS = [
   { id: 'q1', title: '👋 Приветственный бонус', reward: 500, check: () => true },
@@ -244,26 +304,74 @@ const QUESTS = [
   { id: 'q4', title: '👑 Достичь лиги Абсолютный Veriti', reward: 50000, check: () => state.score >= 500000 }
 ];
 function renderQuests() {
-  document.getElementById('questsList').innerHTML = QUESTS.map(q => {
+  const box = document.getElementById('questsList');
+  box.innerHTML = '';
+  QUESTS.forEach(q => {
     const done = state.claimed[q.id];
     const ready = q.check();
-    return '<div class="card"><div class="card-info"><b>' + q.title + '</b><span>Награда: +' + q.reward + ' монет</span></div><button class="buy-btn" ' + (done || !ready ? 'disabled' : '') + ' onclick="claimQuest(\'' + q.id + '\',' + q.reward + ')">' + (done ? 'Забрано' : (ready ? 'Забрать' : 'В процессе')) + '</button></div>';
-  }).join('');
+    const card = document.createElement('div');
+    card.className = 'card';
+    const info = document.createElement('div');
+    info.className = 'card-info';
+    const b = document.createElement('b');
+    b.innerText = q.title;
+    const sp = document.createElement('span');
+    sp.innerText = 'Награда: +' + q.reward + ' монет';
+    info.append(b, sp);
+    const btn = document.createElement('button');
+    btn.className = 'buy-btn';
+    btn.disabled = done || !ready;
+    btn.innerText = done ? 'Забрано' : (ready ? 'Забрать' : 'В процессе');
+    btn.onclick = () => claimQuest(q.id, q.reward);
+    card.append(info, btn);
+    box.appendChild(card);
+  });
 }
 function claimQuest(id, reward) {
   if (state.claimed[id]) return;
   state.claimed[id] = true;
   state.score += reward;
-  save(); renderQuests(); render();
+  save(); renderQuests(); render(); syncProgress();
 }
 function renderLeagues() {
   const curIdx = getCurrentLeagueIndex(state.score);
-  document.getElementById('leagueList').innerHTML = LEAGUES.map((lg, i) => {
+  const all = [...cloudPlayers];
+  const meIdx = all.findIndex(p => p.id === playerId);
+  if (meIdx >= 0) { all[meIdx].score = Math.floor(state.score); }
+  else if (state.nick) { all.push({ id: playerId, nick: state.nick, score: Math.floor(state.score) }); }
+  all.sort((a, b) => b.score - a.score);
+  const container = document.getElementById('leagueList');
+  container.innerHTML = '';
+  LEAGUES.forEach((lg, i) => {
     const isCurrent = i === curIdx;
     const isPassed = i < curIdx;
-    const status = isCurrent ? '<div style="margin-top:8px;padding:8px 10px;background:#0f0f14;border-radius:8px;border:1px solid #ffd60a;display:flex;justify-content:space-between"><span>🔒 <b>' + (state.nick || 'Игрок') + '</b> (Вы здесь)</span><span style="color:#ffd60a;font-weight:800">' + Math.floor(state.score).toLocaleString('ru-RU') + '</span></div>' : '';
-    return '<div class="card ' + (isCurrent ? 'active-league' : '') + '" style="display:block"><div style="display:flex;justify-content:space-between;align-items:center"><b>' + lg.name + '</b><span style="color:' + (isPassed ? '#4cd964' : '#8e8e93') + ';font-size:13px;font-weight:700">' + (isPassed ? '✔ Пройдено' : 'от ' + lg.min.toLocaleString('ru-RU')) + '</span></div>' + status + '</div>';
-  }).join('');
+    const card = document.createElement('div');
+    card.className = 'card' + (isCurrent ? ' active-league' : '');
+    card.style.display = 'block';
+    const header = document.createElement('div');
+    header.style.cssText = 'display:flex;justify-content:space-between;align-items:center';
+    const title = document.createElement('b');
+    title.innerText = lg.name;
+    const status = document.createElement('span');
+    status.style.cssText = 'font-size:13px;font-weight:700;color:' + (isPassed ? '#4cd964' : '#8e8e93');
+    status.innerText = isPassed ? '✔ Пройдено' : 'от ' + lg.min.toLocaleString('ru-RU');
+    header.append(title, status);
+    card.appendChild(header);
+    const inThis = all.filter(p => getCurrentLeagueIndex(p.score) === i);
+    inThis.forEach((p, idx) => {
+      const isMe = p.id === playerId;
+      const row = document.createElement('div');
+      row.className = 'player-row' + (isMe ? ' me' : '');
+      const left = document.createElement('span');
+      left.innerText = '#' + (idx + 1) + ' ' + p.nick + (isMe ? ' (Вы)' : '');
+      const right = document.createElement('span');
+      right.style.cssText = 'color:#ffd60a;font-weight:800';
+      right.innerText = Number(p.score).toLocaleString('ru-RU');
+      row.append(left, right);
+      card.appendChild(row);
+    });
+    container.appendChild(card);
+  });
 }
 function openTab(tab, btn) {
   document.querySelectorAll('.nav button').forEach(b => b.classList.remove('active'));
@@ -272,7 +380,7 @@ function openTab(tab, btn) {
   document.getElementById('questsModal').classList.toggle('open', tab === 'quests');
   document.getElementById('topModal').classList.toggle('open', tab === 'top');
   if (tab === 'quests') renderQuests();
-  if (tab === 'top') renderLeagues();
+  if (tab === 'top') { renderLeagues(); syncProgress().then(fetchLeaderboard); }
   render();
 }
 setInterval(() => {
@@ -281,7 +389,9 @@ setInterval(() => {
   if (state.energy < state.maxEnergy) state.energy = Math.min(state.maxEnergy, state.energy + state.regen / 10);
   save(); render();
 }, 100);
+setInterval(() => { syncProgress().then(fetchLeaderboard); }, 4000);
 render();
+initCloud();
 </script>
 </body>
 </html>
