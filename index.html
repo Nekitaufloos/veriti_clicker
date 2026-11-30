@@ -22,8 +22,8 @@
 <div class="modal" id="topModal"><h2>🏆 Рейтинг Лиг</h2><div id="leagueList"></div></div>
 <div class="nav"><button class="active" onclick="openTab('game',this)">🙂 Тапать</button><button onclick="openTab('shop',this)">🚀 Бусты</button><button onclick="openTab('quests',this)">🎁 Бонусы</button><button id="navTop" onclick="openTab('top',this)">🏆 Лига</button></div>
 <script>
-const SB_URL='https://supabase.co',SB_KEY='sb_publishable_7nqXWG_Ko4iGChWKIODBrg_Dn4kz-ti';
-const SB_H={'apikey':SB_KEY,'Content-Type':'application/json'};
+const SB_URL='https://supabase.co',SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRud2hsZ2ltc25veGpobWZuYmFlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYwNjQzNjMsImV4cCI6MjExMTY0MDM2M30.A9yMP1EHCxe6FKm5Agucl-Ok9TQISZcfrGtVGC-qSTc';
+const SB_H={'apikey':SB_KEY,'Authorization':'Bearer '+SB_KEY,'Content-Type':'application/json'};
 const tg=window.Telegram?window.Telegram.WebApp:null;if(tg){tg.expand();tg.ready();}
 const LEAGUES=[{name:'🥉 Бронзовая лига',min:0},{name:'🥈 Серебряная лига',min:5000},{name:'🥇 Золотая лига',min:25000},{name:'💎 Алмазная лига',min:100000},{name:'👑 Абсолютный Veriti',min:500000}];
 const tgU=(tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user)?tg.initDataUnsafe.user:null;
