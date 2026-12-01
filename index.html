@@ -124,18 +124,21 @@ const mult=()=>Math.floor(s.taps/1000)===0?1:Math.floor(s.taps/1000)*2;
 const pass=()=>s.fl*5+s.ml*15+s.bl*100;
 const lgIdx=v=>{let i=0;LEAGUES.forEach((l,k)=>{if(v>=l.min)i=k});return i;};
 
+const COOL_GLASSES='<g><path d="M 16 62 L 42 74 L 94 74 L 88 106 Q 66 116 44 106 Z" fill="#181b24" stroke="#0b0c10" stroke-width="5" stroke-linejoin="round"/><path d="M 184 62 L 158 74 L 106 74 L 112 106 Q 134 116 156 106 Z" fill="#181b24" stroke="#0b0c10" stroke-width="5" stroke-linejoin="round"/><line x1="94" y1="80" x2="106" y2="80" stroke="#0b0c10" stroke-width="6"/><path d="M 48 82 L 38 98 M 56 82 L 49 94" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".9"/><path d="M 122 82 L 114 96 M 130 82 L 124 92" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".9"/></g>';
+
 const SKINS=[
-  {id:'classic',name:'🙂 Классический Veriti',desc:'Оригинальный желтый смайл',price:0,color:'#eac100',shadow:'rgba(255,204,0,.25)',hat:''},
-  {id:'santa',name:'🎅 Новогодний Санта',desc:'Праздничный колпак и вайб 2027',price:2500,color:'#eac100',shadow:'rgba(255,59,48,.35)',hat:'<path d="M 35 45 Q 100 -35 165 45 Z" fill="#e53935"/><circle cx="168" cy="45" r="14" fill="#fff"/><rect x="28" y="34" width="144" height="18" rx="9" fill="#fff"/>'},
-  {id:'ice',name:'❄️ Ледяной Veriti',desc:'Морозный кристальный стиль',price:15000,color:'#5ac8fa',shadow:'rgba(90,200,250,.45)',hat:''},
-  {id:'gold',name:'👑 Золотой Veriti',desc:'Для будущих Абсолютных Veriti',price:10000000,color:'#ffd700',shadow:'rgba(255,215,0,.55)',hat:'<polygon points="50,32 65,0 100,22 135,0 150,32" fill="#ff9500" stroke="#fff" stroke-width="3"/>'}
+  {id:'classic',name:'🙂 Классический Veriti',desc:'Оригинальный желтый смайл',price:0,color:'#eac100',shadow:'rgba(255,204,0,.25)',hat:'',glasses:''},
+  {id:'santa',name:'🎅 Новогодний Санта',desc:'Праздничный колпак и вайб 2027',price:2500,color:'#eac100',shadow:'rgba(255,59,48,.35)',hat:'<path d="M 35 45 Q 100 -35 165 45 Z" fill="#e53935"/><circle cx="168" cy="45" r="14" fill="#fff"/><rect x="28" y="34" width="144" height="18" rx="9" fill="#fff"/>',glasses:''},
+  {id:'ice',name:'❄️ Ледяной Veriti',desc:'Морозный кристальный стиль',price:15000,color:'#5ac8fa',shadow:'rgba(90,200,250,.45)',hat:'',glasses:''},
+  {id:'gold',name:'👑 Золотой Veriti',desc:'Для будущих Абсолютных Veriti',price:10000000,color:'#ffd700',shadow:'rgba(255,215,0,.55)',hat:'<polygon points="50,32 65,0 100,22 135,0 150,32" fill="#ff9500" stroke="#fff" stroke-width="3"/>',glasses:''},
+  {id:'cool',name:'😎 Крутой Veriti',desc:'Тот самый вайб в тёмных очках',price:1000000000,color:'#eac100',shadow:'rgba(255,214,10,.55)',hat:'',glasses:COOL_GLASSES}
 ];
 function applySkin(){
   const sk=SKINS.find(x=>x.id===s.skin)||SKINS.find(Boolean);
   const btn=document.getElementById('smileBtn');
   if(!btn||!sk)return;
   btn.style.boxShadow='0 15px 45px '+sk.shadow;
-  btn.innerHTML='<circle cx="100" cy="100" r="98" fill="'+sk.color+'"/><ellipse cx="72" cy="76" rx="8" ry="15" fill="#000"/><ellipse cx="128" cy="76" rx="8" ry="15" fill="#000"/><path d="M 42 115 Q 100 175 158 115" fill="none" stroke="#000" stroke-width="8" stroke-linecap="round"/><path d="M 38 112 L 48 120 M 162 112 L 152 120" stroke="#000" stroke-width="5" stroke-linecap="round"/>'+sk.hat;
+  btn.innerHTML='<circle cx="100" cy="100" r="98" fill="'+sk.color+'"/><ellipse cx="72" cy="76" rx="8" ry="15" fill="#000"/><ellipse cx="128" cy="76" rx="8" ry="15" fill="#000"/><path d="M 42 115 Q 100 175 158 115" fill="none" stroke="#000" stroke-width="8" stroke-linecap="round"/><path d="M 38 112 L 48 120 M 162 112 L 152 120" stroke="#000" stroke-width="5" stroke-linecap="round"/>'+(sk.glasses||'')+(sk.hat||'');
 }
 function renderSkins(){
   const box=document.getElementById('skinsList');box.innerHTML='';
