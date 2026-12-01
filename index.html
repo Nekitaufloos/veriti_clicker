@@ -25,7 +25,7 @@
 <div class="modal" id="shopModal"><h2>🚀 Прокачка</h2><div class="card"><div><b>👆 Сила тапа (+1)</b><div style="color:#888;font-size:12px">Ур: <b id="tapLvl">1</b></div></div><button class="buy-btn" id="buyTapBtn" onclick="buyUpgrade('tap')">100</button></div><div class="card"><div><b>⚡ Энергия (+250)</b><div style="color:#888;font-size:12px">Ур: <b id="energyLvl">1</b></div></div><button class="buy-btn" id="buyEnergyBtn" onclick="buyUpgrade('energy')">150</button></div><div class="card"><div><b>🔋 Реген (+2/с)</b><div style="color:#888;font-size:12px">Ур: <b id="regenLvl">1</b></div></div><button class="buy-btn" id="buyRegenBtn" onclick="buyUpgrade('regen')">200</button></div><h2>🏭 Авто-майнинг</h2><div class="card"><div><b>🙂 Ферма (+5/с)</b><div style="color:#888;font-size:12px">Шт: <b id="farmLvl">0</b></div></div><button class="buy-btn" id="buyFarmBtn" onclick="buyUpgrade('farm')">250</button></div><div class="card"><div><b>🚀 Мем-токен (+25/с)</b><div style="color:#888;font-size:12px">Шт: <b id="memeLvl">0</b></div></div><button class="buy-btn" id="buyMemeBtn" onclick="buyUpgrade('meme')">1200</button></div><div class="card"><div><b>🏦 Банк (+120/с)</b><div style="color:#888;font-size:12px">Шт: <b id="bankLvl">0</b></div></div><button class="buy-btn" id="buyBankBtn" onclick="buyUpgrade('bank')">5000</button></div></div>
 <div class="modal" id="skinsModal"><h2>🎨 Скины Veriti</h2><div id="skinsList"></div></div>
 <div class="modal" id="questsModal"><h2>🎁 Задания</h2><div id="questsList"></div></div>
-<div class="modal" id="topModal"><h2>🏆 Рейтинг Лиг</h2><div id="leagueList"></div></div>
+<div class="modal" id="topModal"><h2 style="margin-bottom:4px">🏆 Рейтинг Лиг</h2><div id="dbStatus" style="font-size:12px;color:#8e8e93;margin-bottom:12px">Загрузка игроков...</div><div id="leagueList"></div></div>
 <div class="nav"><button class="active" onclick="openTab('game',this)">🙂 Тап</button><button onclick="openTab('shop',this)">🚀 Бусты</button><button onclick="openTab('skins',this)">🎨 Скины</button><button onclick="openTab('quests',this)">🎁 Бонусы</button><button id="navTop" onclick="openTab('top',this)">🏆 Лига</button></div>
 <script>
 const FB='https://firebasedatabase.app';
@@ -79,7 +79,7 @@ function renderSkins(){
 })();
 async function initCloud(){
   try{
-    const r=await fetch(FB+'/players/'+encodeURIComponent(pid)+'.json');
+    const r=await fetch(FB+'/players/'+encodeURIComponent(pid)+'.json',{cache:'no-store'});
     const row=await r.json();
     if(row&&row.nick){s.nick=row.nick;if(Number(row.score)>s.score)s.score=Number(row.score);if(Number(row.taps)>s.taps)s.taps=Number(row.taps);save();render();}
     else if(!s.nick)document.getElementById('nickOverlay').style.display='flex';
@@ -93,7 +93,7 @@ async function saveNick(){
   btn.disabled=true;btn.innerText='Проверка...';err.innerText='';
   try{
     const key=raw.toLowerCase().replace(/[.#$\[\]\/]/g,'_');
-    const chk=await fetch(FB+'/nicks/'+encodeURIComponent(key)+'.json');
+    const chk=await fetch(FB+'/nicks/'+encodeURIComponent(key)+'.json',{cache:'no-store'});
     const owner=await chk.json();
     if(owner&&owner!==pid){err.innerText='Этот ник уже занят другим игроком!';btn.disabled=false;btn.innerText='Занять ник';return;}
     await fetch(FB+'/nicks/'+encodeURIComponent(key)+'.json',{method:'PUT',body:JSON.stringify(pid)});
@@ -102,7 +102,18 @@ async function saveNick(){
   }catch(e){err.innerText='Ошибка: '+(e.message||'нет связи');btn.disabled=false;btn.innerText='Занять ник';}
 }
 async function sync(){if(!s.nick)return;try{await fetch(FB+'/players/'+encodeURIComponent(pid)+'.json',{method:'PATCH',body:JSON.stringify({id:pid,nick:s.nick,score:Math.floor(s.score),taps:s.taps})});}catch(e){}}
-async function fetchTop(){try{const r=await fetch(FB+'/players.json');const obj=await r.json();if(obj&&typeof obj==='object'){cloud=Object.values(obj).filter(x=>x&&x.nick);renderTop();}}catch(e){}}
+async function fetchTop(){
+  const st=document.getElementById('dbStatus');
+  try{
+    const r=await fetch(FB+'/players.json',{cache:'no-store'});
+    const obj=await r.json();
+    if(obj&&typeof obj==='object'){
+      cloud=Object.entries(obj).map(([k,v])=>({...v,id:String((v&&v.id)||k)})).filter(x=>x&&x.nick);
+      if(st)st.innerText='Онлайн в базе: '+cloud.length+' игроков';
+      renderTop();
+    }else if(st){st.innerText='В базе пока 0 игроков';}
+  }catch(e){if(st)st.innerText='Ошибка загрузки: '+e.message;}
+}
 function render(){
   document.getElementById('userName').innerText=s.nick||'Игрок';
   document.getElementById('balance').innerText=Math.floor(s.score).toLocaleString('ru-RU');
@@ -139,7 +150,7 @@ function renderQ(){
 }
 function renderTop(){
   const cur=lgIdx(s.score);
-  const all=cloud.filter(p=>p.id!==pid);
+  const all=cloud.filter(p=>String(p.id)!==String(pid));
   if(s.nick)all.push({id:pid,nick:s.nick,score:Math.floor(s.score)});
   all.sort((a,b)=>Number(b.score)-Number(a.score));
   const box=document.getElementById('leagueList');box.innerHTML='';
@@ -147,8 +158,9 @@ function renderTop(){
     const c=document.createElement('div');c.className='card'+(i===cur?' active-league':'');c.style.display='block';
     c.innerHTML='<div style="display:flex;justify-content:space-between"><b>'+lg.name+'</b><span style="font-size:13px;font-weight:700;color:'+(i<cur?'#4cd964':'#8e8e93')+'">'+(i<cur?'✔ Пройдено':'от '+lg.min.toLocaleString('ru-RU'))+'</span></div>';
     all.filter(p=>lgIdx(Number(p.score))===i).forEach((p,k)=>{
-      const r=document.createElement('div');r.className='player-row'+(p.id===pid?' me':'');
-      r.innerHTML='<span><b>#'+(k+1)+'</b> '+p.nick+(p.id===pid?' (Вы)':'')+'</span><span style="color:#ffd60a;font-weight:800">'+Number(p.score).toLocaleString('ru-RU')+'</span>';
+      const isMe=String(p.id)===String(pid);
+      const r=document.createElement('div');r.className='player-row'+(isMe?' me':'');
+      r.innerHTML='<span><b>#'+(k+1)+'</b> '+p.nick+(isMe?' (Вы)':'')+'</span><span style="color:#ffd60a;font-weight:800">'+Number(p.score).toLocaleString('ru-RU')+'</span>';
       c.appendChild(r);
     });
     box.appendChild(c);
@@ -160,9 +172,9 @@ function openTab(t,btn){
   document.getElementById('skinsModal').classList.toggle('open',t==='skins');
   document.getElementById('questsModal').classList.toggle('open',t==='quests');
   document.getElementById('topModal').classList.toggle('open',t==='top');
-  if(t==='skins')renderSkins();if(t==='quests')renderQ();if(t==='top'){renderTop();sync().then(fetchTop);}render();
+  if(t==='skins')renderSkins();if(t==='quests')renderQ();if(t==='top'){renderTop();fetchTop();sync();}render();
 }
 setInterval(()=>{if(pass()>0)s.score+=pass()/10;if(s.en<s.men)s.en=Math.min(s.men,s.en+s.rg/10);save();render();},100);
-setInterval(()=>sync().then(fetchTop),4000);
+setInterval(()=>{sync();fetchTop();},4000);
 applySkin();render();initCloud();
 </script></body></html>
