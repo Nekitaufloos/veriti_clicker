@@ -30,7 +30,7 @@
 <script>
 const FB='https://veriticlicker-default-rtdb'+'.europe-west1.firebasedatabase.app';
 const tg=window.Telegram?window.Telegram.WebApp:null;if(tg){tg.expand();tg.ready();}
-const LEAGUES=[{name:'🥉 Бронзовая лига',min:0},{name:'🥈 Серебряная лига',min:5000},{name:'🥇 Золотая лига',min:25000},{name:'💎 Алмазная лига',min:100000},{name:'👑 Абсолютный Veriti',min:500000}];
+const LEAGUES=[{name:'🥉 Бронзовая лига',min:0},{name:'🥈 Серебряная лига',min:50000},{name:'🥇 Золотая лига',min:250000},{name:'💎 Алмазная лига',min:1000000},{name:'👑 Абсолютный Veriti',min:50000000}];
 const tgU=(tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user)?tg.initDataUnsafe.user:null;
 const pid=tgU?String(tgU.id):(localStorage.getItem('vGuest')||('u_'+Math.random().toString(36).slice(2,10)));
 if(!tgU)localStorage.setItem('vGuest',pid);
@@ -176,7 +176,7 @@ function buyUpgrade(t){
   if(t==='bank'&&s.score>=s.bc){s.score-=s.bc;s.bl++;s.bc=Math.floor(s.bc*1.65);bought=true;}
   if(bought){playSnd('buy');save();render();sync();}
 }
-const QS=[{id:'q1',t:'👋 Приветственный бонус',r:500,c:()=>true},{id:'q2',t:'👆 1 000 тапов (первый x2)',r:2500,c:()=>s.taps>=1000},{id:'q3',t:'🏭 Первая ферма',r:2000,c:()=>s.fl>=1},{id:'q4',t:'👑 Лига Абсолютный Veriti',r:50000,c:()=>s.score>=500000}];
+const QS=[{id:'q1',t:'👋 Приветственный бонус',r:500,c:()=>true},{id:'q2',t:'👆 1 000 тапов (первый x2)',r:2500,c:()=>s.taps>=1000},{id:'q3',t:'🏭 Первая ферма',r:2000,c:()=>s.fl>=1},{id:'q4',t:'👑 Лига Абсолютный Veriti',r:50000,c:()=>s.score>=50000000}];
 function renderQ(){
   const box=document.getElementById('questsList');box.innerHTML='';
   QS.forEach(q=>{const dn=s.cl[q.id],rd=q.c(),c=document.createElement('div');c.className='card';c.innerHTML='<div><b>'+q.t+'</b><div style="color:#888;font-size:12px">+'+q.r+' монет</div></div>';const b=document.createElement('button');b.className='buy-btn';b.disabled=dn||!rd;b.innerText=dn?'Забрано':(rd?'Забрать':'В процессе');b.onclick=()=>{if(!s.cl[q.id]){s.cl[q.id]=true;s.score+=q.r;playSnd('quest');save();renderQ();render();sync();}};c.appendChild(b);box.appendChild(c);});
