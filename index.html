@@ -12,12 +12,10 @@
 .nav{display:flex;background:#141620;padding:8px 8px;gap:6px;border-top:1px solid #262632}.nav button{flex:1;background:#222534;border:none;color:#ccc;padding:11px 4px;border-radius:12px;font-size:12px;font-weight:700;cursor:pointer}.nav button.active{background:#ffd60a;color:#000}
 .modal{display:none;position:fixed;inset:0 0 60px 0;background:#0f0f14;padding:18px;overflow-y:auto;z-index:10}.modal.open{display:block}.card{background:#181822;padding:14px;border-radius:14px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;border:1px solid #242432}.card.active-league{border:1.5px solid #ffd60a;background:#1f1d14}
 .buy-btn{background:#ffd60a;color:#000;border:none;padding:9px 12px;border-radius:10px;font-weight:800;font-size:12px;cursor:pointer;min-width:84px}.buy-btn:disabled{background:#2c2c38;color:#666}.buy-btn.equipped{background:#4cd964;color:#000}
-.nick-overlay{position:fixed;inset:0;background:rgba(10,10,15,.96);z-index:50;display:flex;align-items:center;justify-content:center;padding:20px}.nick-box{background:#181822;padding:24px;border-radius:18px;width:100%;max-width:340px;text-align:center;border:1px solid #2c2c3a}.nick-box input{width:100%;padding:12px;border-radius:10px;border:1px solid #3a3a4a;background:#0f0f14;color:#fff;font-size:16px;margin:12px 0 8px;text-align:center}.nick-err{color:#ff453a;font-size:12px;min-height:16px;margin-bottom:10px;font-weight:600}
 .player-row{margin-top:8px;padding:8px 10px;background:#0f0f14;border-radius:8px;display:flex;justify-content:space-between;font-size:13px;border:1px solid #262634}.player-row.me{border-color:#ffd60a;background:#1c1a10}
 </style></head><body>
 <div class="snow-wrap" id="snowWrap"></div>
 <svg class="trees-bg" viewBox="0 0 400 110" preserveAspectRatio="none"><polygon points="25,110 50,35 75,110" fill="#2d4a53"/><polygon points="32,80 50,25 68,80" fill="#3a606c"/><polygon points="85,110 105,55 125,110" fill="#223840"/><polygon points="280,110 305,40 330,110" fill="#2d4a53"/><polygon points="335,110 365,20 395,110" fill="#223840"/><polygon points="345,75 365,15 385,75" fill="#3a606c"/></svg>
-<div class="nick-overlay" id="nickOverlay" style="display:none"><div class="nick-box"><h2 style="margin:0 0 6px">🔒 Закрепи свой ник</h2><div style="font-size:13px;color:#8e8e93">Ник привяжется навсегда</div><input id="nickInput" maxlength="18" placeholder="Уникальный ник..."><div class="nick-err" id="nickErr"></div><button class="buy-btn" id="nickSaveBtn" style="width:100%;padding:12px" onclick="saveNick()">Занять ник</button></div></div>
 <div class="top-bar"><span class="nick-badge">🎄 <span id="userName">...</span></span><div style="display:flex;gap:6px;align-items:center"><span class="league-badge" id="leagueBadge" onclick="openTab('top',document.getElementById('navTop'))">🥉 Бронза</span><button class="snd-btn" id="sndBtn" onclick="toggleSound()">🔊</button></div></div>
 <div class="header"><div class="balance" id="balance">0</div><div class="sub-stats"><span class="profit-hr">+<span id="perSec">0</span>/сек</span><span class="mult-tag">Тап: x<span id="tapMult">1</span></span></div><div class="tap-milestone">Тапов: <b id="totalTaps">0</b> (до x2: <b id="nextMilestone">1000</b>)</div></div>
 <div class="click-area"><svg class="smile-btn" id="smileBtn" viewBox="0 0 200 200"></svg></div>
@@ -30,7 +28,7 @@
 <script>
 const FB='https://veriticlicker-default-rtdb'+'.europe-west1.firebasedatabase.app';
 const tg=window.Telegram?window.Telegram.WebApp:null;if(tg){tg.expand();tg.ready();}
-const LEAGUES=[{name:'🥉 Бронзовая лига',min:0},{name:'🥈 Серебряная лига',min:50000},{name:'🥇 Золотая лига',min:250000},{name:'💎 Алмазная лига',min:1000000},{name:'👑 Абсолютный Veriti',min:50000000}];
+const LEAGUES=[{name:'🥉 Бронзовая лига',min:0},{name:'🥈 Серебряная лига',min:50000},{name:'🥇 Золотая лига',min:300000},{name:'💎 Бриллиантовая лига',min:2000000},{name:'👑 Абсолютный Veriti',min:50000000}];
 const tgU=(tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user)?tg.initDataUnsafe.user:null;
 const pid=tgU?String(tgU.id):(localStorage.getItem('vGuest')||('u_'+Math.random().toString(36).slice(2,10)));
 if(!tgU)localStorage.setItem('vGuest',pid);
@@ -75,7 +73,7 @@ const lgIdx=v=>{let i=0;LEAGUES.forEach((l,k)=>{if(v>=l.min)i=k});return i;};
 const SKINS=[
   {id:'classic',name:'🙂 Классический Veriti',desc:'Оригинальный желтый смайл',price:0,color:'#eac100',shadow:'rgba(255,204,0,.25)',hat:''},
   {id:'santa',name:'🎅 Новогодний Санта',desc:'Праздничный колпак и вайб 2027',price:2500,color:'#eac100',shadow:'rgba(255,59,48,.35)',hat:'<path d="M 35 45 Q 100 -35 165 45 Z" fill="#e53935"/><circle cx="168" cy="45" r="14" fill="#fff"/><rect x="28" y="34" width="144" height="18" rx="9" fill="#fff"/>'},
-  {id:'ice',name:'❄️ Ледяной Veriti',desc:'Морозный кристальный стиль',price:6767,color:'#5ac8fa',shadow:'rgba(90,200,250,.45)',hat:''},
+  {id:'ice',name:'❄️ Ледяной Veriti',desc:'Морозный кристальный стиль',price:15000,color:'#5ac8fa',shadow:'rgba(90,200,250,.45)',hat:''},
   {id:'gold',name:'👑 Золотой Veriti',desc:'Для будущих Абсолютных Veriti',price:1000000,color:'#ffd700',shadow:'rgba(255,215,0,.55)',hat:'<polygon points="50,32 65,0 100,22 135,0 150,32" fill="#ff9500" stroke="#fff" stroke-width="3"/>'}
 ];
 function applySkin(){
@@ -107,29 +105,25 @@ function renderSkins(){
     w.appendChild(f);
   }
 })();
+function getTgNick(){
+  if(!tgU)return s.nick||'Гость_'+pid.slice(-4);
+  if(tgU.username)return '@'+tgU.username;
+  return [tgU.first_name,tgU.last_name].filter(Boolean).join(' ')||('User_'+pid.slice(-4));
+}
 async function initCloud(){
+  const actualNick=getTgNick();
   try{
     const r=await fetch(FB+'/players/'+encodeURIComponent(pid)+'.json',{cache:'no-store'});
     const row=await r.json();
-    if(row&&row.nick){s.nick=row.nick;if(Number(row.score)>s.score)s.score=Number(row.score);if(Number(row.taps)>s.taps)s.taps=Number(row.taps);save();render();}
-    else if(!s.nick)document.getElementById('nickOverlay').style.display='flex';
-    else await sync();
-  }catch(e){if(!s.nick)document.getElementById('nickOverlay').style.display='flex';}
+    if(row){
+      if(Number(row.score)>s.score)s.score=Number(row.score);
+      if(Number(row.taps)>s.taps)s.taps=Number(row.taps);
+    }
+  }catch(e){}
+  s.nick=actualNick;
+  save();render();
+  await sync();
   fetchTop();
-}
-async function saveNick(){
-  if(s.nick)return;const raw=document.getElementById('nickInput').value.trim(),err=document.getElementById('nickErr'),btn=document.getElementById('nickSaveBtn');
-  if(raw.length<3){err.innerText='Минимум 3 символа!';return;}
-  btn.disabled=true;btn.innerText='Проверка...';err.innerText='';
-  try{
-    const key=raw.toLowerCase().replace(/[.#$\[\]\/]/g,'_');
-    const chk=await fetch(FB+'/nicks/'+encodeURIComponent(key)+'.json',{cache:'no-store'});
-    const owner=await chk.json();
-    if(owner&&owner!==pid){err.innerText='Этот ник уже занят другим игроком!';btn.disabled=false;btn.innerText='Занять ник';return;}
-    await fetch(FB+'/nicks/'+encodeURIComponent(key)+'.json',{method:'PUT',body:JSON.stringify(pid)});
-    await fetch(FB+'/players/'+encodeURIComponent(pid)+'.json',{method:'PUT',body:JSON.stringify({id:pid,nick:raw,score:Math.floor(s.score),taps:s.taps})});
-    s.nick=raw;document.getElementById('nickOverlay').style.display='none';playSnd('quest');save();render();fetchTop();
-  }catch(e){err.innerText='Ошибка: '+(e.message||'нет связи');btn.disabled=false;btn.innerText='Занять ник';}
 }
 async function sync(){if(!s.nick)return;try{await fetch(FB+'/players/'+encodeURIComponent(pid)+'.json',{method:'PATCH',body:JSON.stringify({id:pid,nick:s.nick,score:Math.floor(s.score),taps:s.taps})});}catch(e){}}
 async function fetchTop(){
@@ -176,7 +170,7 @@ function buyUpgrade(t){
   if(t==='bank'&&s.score>=s.bc){s.score-=s.bc;s.bl++;s.bc=Math.floor(s.bc*1.65);bought=true;}
   if(bought){playSnd('buy');save();render();sync();}
 }
-const QS=[{id:'q1',t:'👋 Приветственный бонус',r:500,c:()=>true},{id:'q2',t:'👆 1 000 тапов (первый x2)',r:2500,c:()=>s.taps>=1000},{id:'q3',t:'🏭 Первая ферма',r:500,c:()=>s.fl>=1},{id:'q4',t:'👑 Лига Абсолютный Veriti',r:50000,c:()=>s.score>=50000000}];
+const QS=[{id:'q1',t:'👋 Приветственный бонус',r:500,c:()=>true},{id:'q2',t:'👆 1 000 тапов (первый x2)',r:500,c:()=>s.taps>=1000},{id:'q3',t:'🏭 Первая ферма',r:2000,c:()=>s.fl>=1},{id:'q4',t:'👑 Лига Абсолютный Veriti',r:50000,c:()=>s.score>=50000000}];
 function renderQ(){
   const box=document.getElementById('questsList');box.innerHTML='';
   QS.forEach(q=>{const dn=s.cl[q.id],rd=q.c(),c=document.createElement('div');c.className='card';c.innerHTML='<div><b>'+q.t+'</b><div style="color:#888;font-size:12px">+'+q.r+' монет</div></div>';const b=document.createElement('button');b.className='buy-btn';b.disabled=dn||!rd;b.innerText=dn?'Забрано':(rd?'Забрать':'В процессе');b.onclick=()=>{if(!s.cl[q.id]){s.cl[q.id]=true;s.score+=q.r;playSnd('quest');save();renderQ();render();sync();}};c.appendChild(b);box.appendChild(c);});
