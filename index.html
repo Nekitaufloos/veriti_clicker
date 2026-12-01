@@ -49,9 +49,9 @@ const SKINS=[
   {id:'gold',name:'👑 Золотой Veriti',desc:'Для будущих Абсолютных Veriti',price:75000,color:'#ffd700',shadow:'rgba(255,215,0,.55)',hat:'<polygon points="50,32 65,0 100,22 135,0 150,32" fill="#ff9500" stroke="#fff" stroke-width="3"/>'}
 ];
 function applySkin(){
-  const sk=SKINS.find(x=>x.id===s.skin)||SKINS[0];
+  const sk=SKINS.find(x=>x.id===s.skin)||SKINS.find(Boolean);
   const btn=document.getElementById('smileBtn');
-  if(!btn)return;
+  if(!btn||!sk)return;
   btn.style.boxShadow='0 15px 45px '+sk.shadow;
   btn.innerHTML='<circle cx="100" cy="100" r="98" fill="'+sk.color+'"/><ellipse cx="72" cy="76" rx="8" ry="15" fill="#000"/><ellipse cx="128" cy="76" rx="8" ry="15" fill="#000"/><path d="M 42 115 Q 100 175 158 115" fill="none" stroke="#000" stroke-width="8" stroke-linecap="round"/><path d="M 38 112 L 48 120 M 162 112 L 152 120" stroke="#000" stroke-width="5" stroke-linecap="round"/>'+sk.hat;
 }
@@ -110,11 +110,12 @@ function render(){
   document.getElementById('tapMult').innerText=mult();
   document.getElementById('totalTaps').innerText=s.taps.toLocaleString('ru-RU');
   document.getElementById('nextMilestone').innerText=((Math.floor(s.taps/1000)+1)*1000).toLocaleString('ru-RU');
-  document.getElementById('leagueBadge').innerText=LEAGUES[lgIdx(s.score)].name;
+  const curLg=LEAGUES.find((_,k)=>k===lgIdx(s.score));
+  if(curLg)document.getElementById('leagueBadge').innerText=curLg.name;
   document.getElementById('energyText').innerText=Math.floor(s.en)+' / '+s.men;
   document.getElementById('energyFill').style.width=(s.en/s.men*100)+'%';
-  const map=[['tapLvl',s.tl,'buyTapBtn',s.tc],['energyLvl',s.el,'buyEnergyBtn',s.ec],['regenLvl',s.rl,'buyRegenBtn',s.rc],['farmLvl',s.fl,'buyFarmBtn',s.fc],['memeLvl',s.ml,'buyMemeBtn',s.mc],['bankLvl',s.bl,'buyBankBtn',s.bc]];
-  map.forEach(x=>{document.getElementById(x[0]).innerText=x[1];const b=document.getElementById(x[2]);b.innerText=x[3];b.disabled=s.score<x[3];});
+  const map=[{l:'tapLvl',lv:s.tl,b:'buyTapBtn',c:s.tc},{l:'energyLvl',lv:s.el,b:'buyEnergyBtn',c:s.ec},{l:'regenLvl',lv:s.rl,b:'buyRegenBtn',c:s.rc},{l:'farmLvl',lv:s.fl,b:'buyFarmBtn',c:s.fc},{l:'memeLvl',lv:s.ml,b:'buyMemeBtn',c:s.mc},{l:'bankLvl',lv:s.bl,b:'buyBankBtn',c:s.bc}];
+  map.forEach(x=>{document.getElementById(x.l).innerText=x.lv;const btn=document.getElementById(x.b);btn.innerText=x.c;btn.disabled=s.score<x.c;});
 }
 document.getElementById('smileBtn').addEventListener('pointerdown',e=>{
   if(s.en<1)return;const g=s.tp*mult();s.score+=g;s.taps+=1;s.en=Math.max(0,s.en-1);
@@ -137,14 +138,15 @@ function renderQ(){
   QS.forEach(q=>{const dn=s.cl[q.id],rd=q.c(),c=document.createElement('div');c.className='card';c.innerHTML='<div><b>'+q.t+'</b><div style="color:#888;font-size:12px">+'+q.r+' монет</div></div>';const b=document.createElement('button');b.className='buy-btn';b.disabled=dn||!rd;b.innerText=dn?'Забрано':(rd?'Забрать':'В процессе');b.onclick=()=>{if(!s.cl[q.id]){s.cl[q.id]=true;s.score+=q.r;save();renderQ();render();sync();}};c.appendChild(b);box.appendChild(c);});
 }
 function renderTop(){
-  const cur=lgIdx(s.score),all=[...cloud],mi=all.findIndex(p=>p.id===pid);
-  if(mi>=0)all[mi].score=Math.floor(s.score);else if(s.nick)all.push({id:pid,nick:s.nick,score:Math.floor(s.score)});
-  all.sort((a,b)=>b.score-a.score);
+  const cur=lgIdx(s.score);
+  const all=cloud.filter(p=>p.id!==pid);
+  if(s.nick)all.push({id:pid,nick:s.nick,score:Math.floor(s.score)});
+  all.sort((a,b)=>Number(b.score)-Number(a.score));
   const box=document.getElementById('leagueList');box.innerHTML='';
   LEAGUES.forEach((lg,i)=>{
     const c=document.createElement('div');c.className='card'+(i===cur?' active-league':'');c.style.display='block';
     c.innerHTML='<div style="display:flex;justify-content:space-between"><b>'+lg.name+'</b><span style="font-size:13px;font-weight:700;color:'+(i<cur?'#4cd964':'#8e8e93')+'">'+(i<cur?'✔ Пройдено':'от '+lg.min.toLocaleString('ru-RU'))+'</span></div>';
-    all.filter(p=>lgIdx(p.score)===i).forEach((p,k)=>{
+    all.filter(p=>lgIdx(Number(p.score))===i).forEach((p,k)=>{
       const r=document.createElement('div');r.className='player-row'+(p.id===pid?' me':'');
       r.innerHTML='<span><b>#'+(k+1)+'</b> '+p.nick+(p.id===pid?' (Вы)':'')+'</span><span style="color:#ffd60a;font-weight:800">'+Number(p.score).toLocaleString('ru-RU')+'</span>';
       c.appendChild(r);
