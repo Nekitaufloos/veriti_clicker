@@ -22,14 +22,13 @@
 <div class="modal" id="topModal"><h2>🏆 Рейтинг Лиг</h2><div id="leagueList"></div></div>
 <div class="nav"><button class="active" onclick="openTab('game',this)">🙂 Тапать</button><button onclick="openTab('shop',this)">🚀 Бусты</button><button onclick="openTab('quests',this)">🎁 Бонусы</button><button id="navTop" onclick="openTab('top',this)">🏆 Лига</button></div>
 <script>
-const SB_URL='https://supabase.co',SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRud2hsZ2ltc25veGpobWZuYmFlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYwNjQzNjMsImV4cCI6MjExMTY0MDM2M30.A9yMP1EHCxe6FKm5Agucl-Ok9TQISZcfrGtVGC-qSTc';
-const SB_H={'apikey':SB_KEY,'Authorization':'Bearer '+SB_KEY,'Content-Type':'application/json'};
+const FB='https://veriticlicker-default-rtdb.europe-west1.firebasedatabase.app';
 const tg=window.Telegram?window.Telegram.WebApp:null;if(tg){tg.expand();tg.ready();}
 const LEAGUES=[{name:'🥉 Бронзовая лига',min:0},{name:'🥈 Серебряная лига',min:5000},{name:'🥇 Золотая лига',min:25000},{name:'💎 Алмазная лига',min:100000},{name:'👑 Абсолютный Veriti',min:500000}];
 const tgU=(tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user)?tg.initDataUnsafe.user:null;
 const pid=tgU?String(tgU.id):(localStorage.getItem('vGuest')||('u_'+Math.random().toString(36).slice(2,10)));
 if(!tgU)localStorage.setItem('vGuest',pid);
-const SKEY='vSave_'+pid;
+const SKEY='vFbSave_'+pid;
 let s=JSON.parse(localStorage.getItem(SKEY))||{nick:'',score:0,taps:0,tp:1,tl:1,tc:100,en:500,men:500,el:1,ec:150,rg:2,rl:1,rc:200,fl:0,fc:250,ml:0,mc:1200,bl:0,bc:5000,cl:{}};
 let cloud=[];
 const save=()=>localStorage.setItem(SKEY,JSON.stringify(s));
@@ -38,26 +37,49 @@ const pass=()=>s.fl*5+s.ml*25+s.bl*120;
 const lgIdx=v=>{let i=0;LEAGUES.forEach((l,k)=>{if(v>=l.min)i=k});return i;};
 async function initCloud(){
   try{
-    const r=await fetch(SB_URL+'/rest/v1/players?id=eq.'+encodeURIComponent(pid),{headers:SB_H});
-    const d=await r.json();const row=Array.isArray(d)?d.at(0):null;
-    if(row){s.nick=row.nick;if(Number(row.score)>s.score)s.score=Number(row.score);if(Number(row.total_taps)>s.taps)s.taps=Number(row.total_taps);save();render();}
-    else if(!s.nick)document.getElementById('nickOverlay').style.display='flex';
-    else await fetch(SB_URL+'/rest/v1/players',{method:'POST',headers:SB_H,body:JSON.stringify({id:pid,nick:s.nick,score:Math.floor(s.score),total_taps:s.taps})});
+    const r=await fetch(FB+'/players/'+encodeURIComponent(pid)+'.json');
+    const row=await r.json();
+    if(row&&row.nick){
+      s.nick=row.nick;
+      if(Number(row.score)>s.score)s.score=Number(row.score);
+      if(Number(row.taps)>s.taps)s.taps=Number(row.taps);
+      save();render();
+    }else if(!s.nick){
+      document.getElementById('nickOverlay').style.display='flex';
+    }else{
+      await sync();
+    }
   }catch(e){if(!s.nick)document.getElementById('nickOverlay').style.display='flex';}
   fetchTop();
 }
 async function saveNick(){
   if(s.nick)return;const raw=document.getElementById('nickInput').value.trim(),err=document.getElementById('nickErr'),btn=document.getElementById('nickSaveBtn');
   if(raw.length<3){err.innerText='Минимум 3 символа!';return;}
-  btn.disabled=true;btn.innerText='...';err.innerText='';
+  btn.disabled=true;btn.innerText='Проверка...';err.innerText='';
   try{
-    const r=await fetch(SB_URL+'/rest/v1/players',{method:'POST',headers:{...SB_H,'Prefer':'return=representation'},body:JSON.stringify({id:pid,nick:raw,score:Math.floor(s.score),total_taps:s.taps})});
-    if(!r.ok){const ed=await r.json().catch(()=>({}));err.innerText=r.status===409?'Ник занят!':('Ошибка '+r.status+': '+(ed.message||''));btn.disabled=false;btn.innerText='Занять ник';return;}
+    const key=raw.toLowerCase().replace(/[.#$\[\]\/]/g,'_');
+    const chk=await fetch(FB+'/nicks/'+encodeURIComponent(key)+'.json');
+    const owner=await chk.json();
+    if(owner&&owner!==pid){err.innerText='Этот ник уже занят другим игроком!';btn.disabled=false;btn.innerText='Занять ник';return;}
+    await fetch(FB+'/nicks/'+encodeURIComponent(key)+'.json',{method:'PUT',body:JSON.stringify(pid)});
+    await fetch(FB+'/players/'+encodeURIComponent(pid)+'.json',{method:'PUT',body:JSON.stringify({id:pid,nick:raw,score:Math.floor(s.score),taps:s.taps})});
     s.nick=raw;document.getElementById('nickOverlay').style.display='none';save();render();fetchTop();
-  }catch(e){err.innerText='Сеть: '+(e.message||'ошибка');btn.disabled=false;btn.innerText='Занять ник';}
+  }catch(e){err.innerText='Ошибка: '+(e.message||'нет связи');btn.disabled=false;btn.innerText='Занять ник';}
 }
-async function sync(){if(!s.nick)return;try{await fetch(SB_URL+'/rest/v1/players?id=eq.'+encodeURIComponent(pid),{method:'PATCH',headers:SB_H,body:JSON.stringify({score:Math.floor(s.score),total_taps:s.taps})});}catch(e){}}
-async function fetchTop(){try{const r=await fetch(SB_URL+'/rest/v1/players?select=id,nick,score&order=score.desc&limit=50',{headers:SB_H});const d=await r.json();if(Array.isArray(d)){cloud=d;if(document.getElementById('topModal').classList.contains('open'))renderTop();}}catch(e){}}
+async function sync(){
+  if(!s.nick)return;
+  try{await fetch(FB+'/players/'+encodeURIComponent(pid)+'.json',{method:'PATCH',body:JSON.stringify({id:pid,nick:s.nick,score:Math.floor(s.score),taps:s.taps})});}catch(e){}
+}
+async function fetchTop(){
+  try{
+    const r=await fetch(FB+'/players.json');
+    const obj=await r.json();
+    if(obj&&typeof obj==='object'){
+      cloud=Object.values(obj).filter(x=>x&&x.nick);
+      if(document.getElementById('topModal').classList.contains('open'))renderTop();
+    }
+  }catch(e){}
+}
 function render(){
   document.getElementById('userName').innerText=s.nick||'Игрок';
   document.getElementById('balance').innerText=Math.floor(s.score).toLocaleString('ru-RU');
