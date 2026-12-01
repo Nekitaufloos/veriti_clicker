@@ -28,7 +28,7 @@
 <div class="modal" id="topModal"><h2 style="margin-bottom:4px">🏆 Рейтинг Лиг</h2><div id="dbStatus" style="font-size:12px;color:#8e8e93;margin-bottom:12px">Загрузка игроков...</div><div id="leagueList"></div></div>
 <div class="nav"><button class="active" onclick="openTab('game',this)">🙂 Тап</button><button onclick="openTab('shop',this)">🚀 Бусты</button><button onclick="openTab('skins',this)">🎨 Скины</button><button onclick="openTab('quests',this)">🎁 Бонусы</button><button id="navTop" onclick="openTab('top',this)">🏆 Лига</button></div>
 <script>
-const FB='https://veriticlicker-default-rtdb.europe-west1.firebasedatabase.app/players';
+const FB='https://veriticlicker-default-rtdb.europe-west1.firebasedatabase.app';
 const tg=window.Telegram?window.Telegram.WebApp:null;if(tg){tg.expand();tg.ready();}
 const LEAGUES=[{name:'🥉 Бронзовая лига',min:0},{name:'🥈 Серебряная лига',min:5000},{name:'🥇 Золотая лига',min:25000},{name:'💎 Алмазная лига',min:100000},{name:'👑 Абсолютный Veriti',min:500000}];
 const tgU=(tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user)?tg.initDataUnsafe.user:null;
