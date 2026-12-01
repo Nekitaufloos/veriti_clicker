@@ -332,7 +332,7 @@ function fallbackCopy(text,st){
 function shareRefLink(){
   const link=getRefLink();
   const text='Залетай в Veriti Clicker и забирай +30 000 монет на старте!';
-  const shareUrl='https://t.me'+encodeURIComponent(link)+'&text='+encodeURIComponent(text);
+  const shareUrl='https://t.me/share/url?url='+encodeURIComponent(link)+'&text='+encodeURIComponent(text);
   if(tg&&tg.openTelegramLink){
     tg.openTelegramLink(shareUrl);
   }else{
