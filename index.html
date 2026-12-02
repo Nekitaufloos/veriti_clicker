@@ -4,7 +4,7 @@
 .snow-wrap{position:fixed;inset:0;pointer-events:none;z-index:1;overflow:hidden}.flake{position:absolute;top:-20px;color:#fff;opacity:.65;animation:fall linear infinite}@keyframes fall{0%{transform:translateY(-20px) rotate(0deg)}100%{transform:translateY(105vh) rotate(360deg)}}
 .trees-bg{position:fixed;bottom:56px;left:0;right:0;height:110px;pointer-events:none;z-index:1;opacity:.28}
 .top-bar,.header,.click-area,.energy-bar,.nav{position:relative;z-index:2}
-.top-bar{display:flex;justify-content:space-between;align-items:center;padding:14px 16px 5px;font-size:13px;gap:6px}.nick-badge,.league-badge,.snd-btn{background:rgba(30,30,40,.85);border:1px solid #2e2e3d;padding:5px 11px;border-radius:20px;font-weight:700}.league-badge{color:#ffd60a;border-color:rgba(255,214,10,.3);cursor:pointer}.snd-btn{color:#fff;cursor:pointer;font-size:13px}
+.top-bar{display:flex;justify-content:space-between;align-items:center;padding:14px 16px 5px;font-size:13px;gap:6px}.nick-badge,.league-badge,.snd-btn{background:rgba(30,30,40,.85);border:1px solid #2e2e3d;padding:5px 11px;border-radius:20px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:165px}.league-badge{color:#ffd60a;border-color:rgba(255,214,10,.3);cursor:pointer;max-width:none}.snd-btn{color:#fff;cursor:pointer;font-size:13px;max-width:none}
 .header{text-align:center;padding:6px 15px}.balance{font-size:46px;font-weight:900;color:#ffd60a;text-shadow:0 0 20px rgba(255,214,10,.3)}.sub-stats{display:flex;justify-content:center;gap:14px;font-size:13px;font-weight:700;margin-top:4px}.profit-hr{color:#4cd964}.mult-tag{color:#ff9f0a}.tap-milestone{font-size:12px;color:#8e8e93;margin-top:5px}
 .click-area{flex:1;display:flex;align-items:center;justify-content:center}.smile-btn{width:235px;height:235px;border-radius:50%;cursor:pointer;transition:transform .07s;box-shadow:0 15px 45px rgba(255,204,0,.25);overflow:visible}.smile-btn:active{transform:scale(.91)}
 .float-num{position:absolute;font-size:28px;font-weight:900;color:#fff;pointer-events:none;z-index:5;animation:flyUp .75s ease-out forwards}@keyframes flyUp{0%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(-115px) scale(1.2)}}
@@ -20,7 +20,7 @@
 </style></head><body>
 <div class="snow-wrap" id="snowWrap"></div>
 <svg class="trees-bg" viewBox="0 0 400 110" preserveAspectRatio="none"><polygon points="25,110 50,35 75,110" fill="#2d4a53"/><polygon points="32,80 50,25 68,80" fill="#3a606c"/><polygon points="85,110 105,55 125,110" fill="#223840"/><polygon points="280,110 305,40 330,110" fill="#2d4a53"/><polygon points="335,110 365,20 395,110" fill="#223840"/><polygon points="345,75 365,15 385,75" fill="#3a606c"/></svg>
-<div class="top-bar"><span class="nick-badge">🎄 <span id="userName">...</span></span><div style="display:flex;gap:6px;align-items:center"><span class="league-badge" id="leagueBadge" onclick="openTab('top',document.getElementById('navTop'))">🥉 Бронза</span><button class="snd-btn" id="sndBtn" onclick="toggleSound()">🔊</button></div></div>
+<div class="top-bar"><span class="nick-badge" title="">🎄 <span id="userName">...</span></span><div style="display:flex;gap:6px;align-items:center"><span class="league-badge" id="leagueBadge" onclick="openTab('top',document.getElementById('navTop'))">🥉 Бронза</span><button class="snd-btn" id="sndBtn" onclick="toggleSound()">🔊</button></div></div>
 <div class="header"><div class="balance" id="balance">0</div><div class="sub-stats"><span class="profit-hr">+<span id="perSec">0</span>/сек</span><span class="mult-tag">Тап: x<span id="tapMult">1</span></span></div><div class="tap-milestone">Тапов: <b id="totalTaps">0</b> (до x2: <b id="nextMilestone">1000</b>)</div></div>
 <div class="click-area"><svg class="smile-btn" id="smileBtn" viewBox="0 0 200 200"></svg></div>
 <div class="energy-bar"><div class="energy-text"><span>⚡ Энергия</span><span id="energyText">500 / 500</span></div><div class="progress"><div class="progress-fill" id="energyFill"></div></div></div>
@@ -63,18 +63,47 @@ const REF_SHARE=0.10;
 
 const tg=window.Telegram?window.Telegram.WebApp:null;if(tg){tg.expand();tg.ready();}
 const LEAGUES=[{name:'🥉 Бронзовая лига',min:0},{name:'🥈 Серебряная лига',min:75000},{name:'🥇 Золотая лига',min:1000000},{name:'💎 Бриллиантовая лига',min:10000000},{name:'👑 Абсолютный Veriti',min:50000000}];
-const tgU=(tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user)?tg.initDataUnsafe.user:null;
+
+function getTgUser(){
+  if(tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user&&tg.initDataUnsafe.user.id){
+    return tg.initDataUnsafe.user;
+  }
+  if(tg&&typeof tg.initData==='string'&&tg.initData.length>0){
+    try{
+      const params=new URLSearchParams(tg.initData);
+      const uRaw=params.get('user');
+      if(uRaw){
+        const parsed=JSON.parse(uRaw);
+        if(parsed&&parsed.id)return parsed;
+      }
+    }catch(e){}
+  }
+  return null;
+}
+
+const tgU=getTgUser();
 const pid=tgU?String(tgU.id):(localStorage.getItem('vGuest')||('u_'+Math.random().toString(36).slice(2,10)));
 if(!tgU)localStorage.setItem('vGuest',pid);
 const SKEY='vFbSave_'+pid;
 
-let s=JSON.parse(localStorage.getItem(SKEY))||{nick:'',score:0,taps:0,tp:1,tl:1,tc:100,en:500,men:500,el:1,ec:150,rg:2,rl:1,rc:200,fl:0,fc:250,ml:0,mc:1200,bl:0,bc:5000,cl:{},skin:'classic',owned:['classic'],snd:true,invitedBy:'',refBonusClaimed:false,refEarnedTracked:0};
+function buildTgNick(u){
+  if(!u)return '';
+  if(u.username)return '@'+u.username;
+  const full=[u.first_name,u.last_name].filter(Boolean).join(' ').trim();
+  if(full)return full;
+  return 'ID_'+u.id;
+}
+
+const initialNick=tgU?buildTgNick(tgU):'';
+
+let s=JSON.parse(localStorage.getItem(SKEY))||{nick:initialNick,score:0,taps:0,tp:1,tl:1,tc:100,en:500,men:500,el:1,ec:150,rg:2,rl:1,rc:200,fl:0,fc:250,ml:0,mc:1200,bl:0,bc:5000,cl:{},skin:'classic',owned:['classic'],snd:true,invitedBy:'',refBonusClaimed:false,refEarnedTracked:0};
 if(!s.skin)s.skin='classic';
 if(!Array.isArray(s.owned))s.owned=['classic'];
 if(typeof s.snd==='undefined')s.snd=true;
 if(typeof s.invitedBy==='undefined')s.invitedBy='';
 if(typeof s.refBonusClaimed==='undefined')s.refBonusClaimed=false;
 if(typeof s.refEarnedTracked==='undefined')s.refEarnedTracked=0;
+if(tgU&&initialNick)s.nick=initialNick;
 
 let cloud=[],actx=null,myReferrals={};
 const save=()=>localStorage.setItem(SKEY,JSON.stringify(s));
@@ -131,7 +160,7 @@ const SKINS=[
   {id:'santa',name:'🎅 Новогодний Санта',desc:'Праздничный колпак и вайб 2027',price:2500,color:'#eac100',shadow:'rgba(255,59,48,.35)',hat:'<path d="M 35 45 Q 100 -35 165 45 Z" fill="#e53935"/><circle cx="168" cy="45" r="14" fill="#fff"/><rect x="28" y="34" width="144" height="18" rx="9" fill="#fff"/>',glasses:''},
   {id:'ice',name:'❄️ Ледяной Veriti',desc:'Морозный кристальный стиль',price:15000,color:'#5ac8fa',shadow:'rgba(90,200,250,.45)',hat:'',glasses:''},
   {id:'gold',name:'👑 Золотой Veriti',desc:'Для будущих Абсолютных Veriti',price:10000000,color:'#ffd700',shadow:'rgba(255,215,0,.55)',hat:'<polygon points="50,32 65,0 100,22 135,0 150,32" fill="#ff9500" stroke="#fff" stroke-width="3"/>',glasses:''},
-  {id:'cool',name:'😎 Просто босс Veriti',desc:'Просто начальник',price:1000000000,color:'#eac100',shadow:'rgba(255,214,10,.55)',hat:'',glasses:COOL_GLASSES}
+  {id:'cool',name:'😎 Крутой Veriti',desc:'Тот самый вайб в тёмных очках',price:1000000000,color:'#eac100',shadow:'rgba(255,214,10,.55)',hat:'',glasses:COOL_GLASSES}
 ];
 function applySkin(){
   const sk=SKINS.find(x=>x.id===s.skin)||SKINS.find(Boolean);
@@ -165,9 +194,11 @@ function renderSkins(){
 })();
 
 function getTgNick(){
-  if(!tgU)return s.nick||'Гость_'+pid.slice(-4);
-  if(tgU.username)return '@'+tgU.username;
-  return [tgU.first_name,tgU.last_name].filter(Boolean).join(' ')||('User_'+pid.slice(-4));
+  if(tgU){
+    const nick=buildTgNick(tgU);
+    if(nick)return nick;
+  }
+  return s.nick||('Гость_'+pid.slice(-4));
 }
 
 async function applyReferralIfNeeded(){
@@ -252,12 +283,16 @@ async function initCloud(){
 }
 
 async function sync(){
-  if(!s.nick)return;
+  const nickNow=getTgNick();
+  if(!nickNow)return;
+  s.nick=nickNow;
   try{
     await fetch(FB+'/players/'+encodeURIComponent(pid)+'.json',{
       method:'PATCH',
       body:JSON.stringify({
         id:pid,
+        tgId:tgU?tgU.id:null,
+        username:tgU&&tgU.username?tgU.username:'',
         nick:s.nick,
         score:Math.floor(s.score),
         taps:s.taps,
@@ -345,7 +380,12 @@ function shareRefLink(){
 
 function render(){
   document.getElementById('sndBtn').innerText=s.snd?'🔊':'🔇';
-  document.getElementById('userName').innerText=s.nick||'Игрок';
+  const displayNick=getTgNick();
+  const nickEl=document.getElementById('userName');
+  nickEl.innerText=displayNick;
+  if(nickEl.parentElement){
+    nickEl.parentElement.title=tgU?('Аккаунт Telegram: '+displayNick+' (ID: '+pid+')'):'Открыто вне Telegram (гостевой режим)';
+  }
   document.getElementById('balance').innerText=Math.floor(s.score).toLocaleString('ru-RU');
   document.getElementById('perSec').innerText=pass().toLocaleString('ru-RU');
   document.getElementById('tapMult').innerText=mult();
