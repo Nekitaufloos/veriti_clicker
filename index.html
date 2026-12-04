@@ -86,37 +86,52 @@ const pid=tgU?String(tgU.id):(localStorage.getItem('vGuest')||('u_'+Math.random(
 if(!tgU)localStorage.setItem('vGuest',pid);
 const SKEY='vFbSave_'+pid;
 
-function buildTgNick(u){
-  if(!u)return '';
+function resolveCurrentNick(u){
+  if(!u)return 'Гость';
   if(u.username)return '@'+u.username;
   const full=[u.first_name,u.last_name].filter(Boolean).join(' ').trim();
   if(full)return full;
-  return 'ID_'+u.id;
+  return 'Гость';
 }
 
-const initialNick=tgU?buildTgNick(tgU):'';
+const currentNick=resolveCurrentNick(tgU);
 
-let s=JSON.parse(localStorage.getItem(SKEY))||{nick:initialNick,score:0,taps:0,tp:1,tl:1,tc:100,en:500,men:500,el:1,ec:150,rg:2,rl:1,rc:200,fl:0,fc:250,ml:0,mc:1200,bl:0,bc:5000,cl:{},skin:'classic',owned:['classic'],snd:true,invitedBy:'',refBonusClaimed:false,refEarnedTracked:0};
+let s=JSON.parse(localStorage.getItem(SKEY))||{nick:currentNick,score:0,taps:0,tp:1,tl:1,tc:100,en:500,men:500,el:1,ec:150,rg:2,rl:1,rc:200,fl:0,fc:250,ml:0,mc:1200,bl:0,bc:5000,cl:{},skin:'classic',owned:['classic'],snd:true,invitedBy:'',refBonusClaimed:false,refEarnedTracked:0,refInviteBonusClaimedCount:0};
 if(!s.skin)s.skin='classic';
 if(!Array.isArray(s.owned))s.owned=['classic'];
 if(typeof s.snd==='undefined')s.snd=true;
 if(typeof s.invitedBy==='undefined')s.invitedBy='';
 if(typeof s.refBonusClaimed==='undefined')s.refBonusClaimed=false;
 if(typeof s.refEarnedTracked==='undefined')s.refEarnedTracked=0;
-if(tgU&&initialNick)s.nick=initialNick;
+if(typeof s.refInviteBonusClaimedCount==='undefined')s.refInviteBonusClaimedCount=0;
+s.nick=currentNick;
 
 let cloud=[],actx=null,myReferrals={};
 const save=()=>localStorage.setItem(SKEY,JSON.stringify(s));
 const getRefLink=()=>'https://t.me/'+BOT_USERNAME+'?startapp=ref_'+encodeURIComponent(pid);
 
 function extractStartParam(){
-  const raw=(tg&&tg.initDataUnsafe&&tg.initDataUnsafe.start_param)
-    ||(new URLSearchParams(window.location.search).get('startapp'))
-    ||(new URLSearchParams(window.location.search).get('start'))
-    ||'';
+  let raw=(tg&&tg.initDataUnsafe&&tg.initDataUnsafe.start_param)||'';
+  if(!raw){
+    const q=new URLSearchParams(window.location.search);
+    raw=q.get('startapp')||q.get('start')||'';
+  }
+  if(!raw&&window.location.hash){
+    const hStr=window.location.hash.replace(/^#/, '');
+    const hParams=new URLSearchParams(hStr.includes('=')?hStr:hStr.replace(/&/g,'&'));
+    raw=hParams.get('tgWebAppStartParam')||hParams.get('startapp')||hParams.get('start')||'';
+  }
   if(!raw)return '';
+  raw=decodeURIComponent(String(raw)).trim();
   if(raw.startsWith('ref_'))return raw.slice(4).trim();
-  return raw.trim();
+  return raw;
+}
+
+function setRefStatus(msg,isErr){
+  const st=document.getElementById('refStatus');
+  if(!st)return;
+  st.style.color=isErr?'#ff6b6b':'#4cd964';
+  st.innerText=msg;
 }
 
 function playSnd(type){
@@ -193,14 +208,6 @@ function renderSkins(){
   }
 })();
 
-function getTgNick(){
-  if(tgU){
-    const nick=buildTgNick(tgU);
-    if(nick)return nick;
-  }
-  return s.nick||('Гость_'+pid.slice(-4));
-}
-
 async function applyReferralIfNeeded(){
   const refId=extractStartParam();
   if(!refId||String(refId)===String(pid))return;
@@ -211,36 +218,48 @@ async function applyReferralIfNeeded(){
       s.score+=REF_START_BONUS;
       s.refBonusClaimed=true;
       playSnd('quest');
-      const st=document.getElementById('refStatus');
-      if(st)st.innerText='🎉 Вы получили +'+REF_START_BONUS.toLocaleString('ru-RU')+' монет за приглашение!';
+      setRefStatus('🎉 Зачислено +'+REF_START_BONUS.toLocaleString('ru-RU')+' монет за вход по ссылке!',false);
     }
     save();
+  }else if(s.refBonusClaimed){
+    setRefStatus('Вы зашли по приглашению игрока ID: '+s.invitedBy,false);
   }
 
   try{
-    const existingRefRes=await fetch(FB+'/players/'+encodeURIComponent(s.invitedBy)+'/referrals/'+encodeURIComponent(pid)+'.json',{cache:'no-store'});
+    const refPath=FB+'/players/'+encodeURIComponent(s.invitedBy)+'/referrals/'+encodeURIComponent(pid)+'.json';
+    const existingRefRes=await fetch(refPath,{cache:'no-store'});
+    if(!existingRefRes.ok){
+      setRefStatus('Ошибка записи реферала в базу ('+existingRefRes.status+'). Проверь правила Firebase.',true);
+      return;
+    }
     const existingRef=await existingRefRes.json();
     if(!existingRef){
-      await fetch(FB+'/players/'+encodeURIComponent(s.invitedBy)+'/referrals/'+encodeURIComponent(pid)+'.json',{
+      const putRes=await fetch(refPath,{
         method:'PUT',
-        body:JSON.stringify({id:pid,nick:s.nick||getTgNick(),joinedAt:Date.now(),bonusGiven:true})
+        body:JSON.stringify({id:pid,nick:s.nick,joinedAt:Date.now(),inviterBonus:REF_INVITER_BONUS})
       });
-      const inviterRes=await fetch(FB+'/players/'+encodeURIComponent(s.invitedBy)+'.json',{cache:'no-store'});
-      const inviter=await inviterRes.json();
-      if(inviter){
-        const nextInviterScore=Number(inviter.score||0)+REF_INVITER_BONUS;
-        await fetch(FB+'/players/'+encodeURIComponent(s.invitedBy)+'.json',{
-          method:'PATCH',
-          body:JSON.stringify({score:nextInviterScore})
-        });
+      if(!putRes.ok){
+        setRefStatus('Не удалось записать приглашение в базу ('+putRes.status+').',true);
+        return;
       }
+      // Увеличиваем отдельный счётчик бонусов пригласившего, чтобы не затирать его текущий score
+      const bonusPath=FB+'/players/'+encodeURIComponent(s.invitedBy)+'/refInviteBonus.json';
+      const curBonusRes=await fetch(bonusPath,{cache:'no-store'});
+      const curBonus=Number(await curBonusRes.json())||0;
+      await fetch(bonusPath,{
+        method:'PUT',
+        body:JSON.stringify(curBonus+REF_INVITER_BONUS)
+      });
     }
-  }catch(e){}
+  }catch(e){
+    setRefStatus('Сеть/база недоступна: '+e.message,true);
+  }
 }
 
 async function syncMyReferralsShare(){
   try{
     const r=await fetch(FB+'/players/'+encodeURIComponent(pid)+'/referrals.json',{cache:'no-store'});
+    if(!r.ok)return;
     const refsObj=await r.json();
     myReferrals=(refsObj&&typeof refsObj==='object')?refsObj:{};
 
@@ -263,14 +282,23 @@ async function syncMyReferralsShare(){
 }
 
 async function initCloud(){
-  const actualNick=getTgNick();
+  const actualNick=resolveCurrentNick(tgU);
   try{
     const r=await fetch(FB+'/players/'+encodeURIComponent(pid)+'.json',{cache:'no-store'});
-    const row=await r.json();
-    if(row){
-      if(Number(row.score)>s.score)s.score=Number(row.score);
-      if(Number(row.taps)>s.taps)s.taps=Number(row.taps);
-      if(row.invitedBy&&!s.invitedBy)s.invitedBy=String(row.invitedBy);
+    if(r.ok){
+      const row=await r.json();
+      if(row){
+        if(Number(row.score)>s.score)s.score=Number(row.score);
+        if(Number(row.taps)>s.taps)s.taps=Number(row.taps);
+        if(row.invitedBy&&!s.invitedBy)s.invitedBy=String(row.invitedBy);
+        const serverInviteBonus=Number(row.refInviteBonus||0);
+        const claimedCount=Number(s.refInviteBonusClaimedCount||0);
+        if(serverInviteBonus>claimedCount){
+          s.score+=(serverInviteBonus-claimedCount);
+          s.refInviteBonusClaimedCount=serverInviteBonus;
+          playSnd('quest');
+        }
+      }
     }
   }catch(e){}
   s.nick=actualNick;
@@ -283,10 +311,22 @@ async function initCloud(){
 }
 
 async function sync(){
-  const nickNow=getTgNick();
-  if(!nickNow)return;
-  s.nick=nickNow;
+  s.nick=resolveCurrentNick(tgU);
   try{
+    const r=await fetch(FB+'/players/'+encodeURIComponent(pid)+'.json',{cache:'no-store'});
+    if(r.ok){
+      const row=await r.json();
+      if(row){
+        const serverInviteBonus=Number(row.refInviteBonus||0);
+        const claimedCount=Number(s.refInviteBonusClaimedCount||0);
+        if(serverInviteBonus>claimedCount){
+          s.score+=(serverInviteBonus-claimedCount);
+          s.refInviteBonusClaimedCount=serverInviteBonus;
+          save();
+          render();
+        }
+      }
+    }
     await fetch(FB+'/players/'+encodeURIComponent(pid)+'.json',{
       method:'PATCH',
       body:JSON.stringify({
@@ -335,7 +375,7 @@ function renderRefs(){
   ids.forEach(id=>{
     const info=myReferrals[id]||{};
     const live=cloud.find(p=>String(p.id)===String(id));
-    const nick=(live&&live.nick)||info.nick||('Игрок_'+String(id).slice(-4));
+    const nick=(live&&live.nick)||info.nick||'Гость';
     const friendScore=Number((live&&live.score)||0);
     const bonus=Math.floor(friendScore*REF_SHARE);
 
@@ -348,22 +388,21 @@ function renderRefs(){
 
 function copyRefLink(){
   const link=getRefLink();
-  const st=document.getElementById('refStatus');
   if(navigator.clipboard&&navigator.clipboard.writeText){
     navigator.clipboard.writeText(link).then(()=>{
-      if(st)st.innerText='✅ Ссылка скопирована!';
+      setRefStatus('✅ Ссылка скопирована!',false);
     }).catch(()=>{
-      fallbackCopy(link,st);
+      fallbackCopy(link);
     });
   }else{
-    fallbackCopy(link,st);
+    fallbackCopy(link);
   }
 }
 
-function fallbackCopy(text,st){
+function fallbackCopy(text){
   const ta=document.createElement('textarea');
   ta.value=text;document.body.appendChild(ta);ta.select();
-  try{document.execCommand('copy');if(st)st.innerText='✅ Ссылка скопирована!';}catch(e){if(st)st.innerText=text;}
+  try{document.execCommand('copy');setRefStatus('✅ Ссылка скопирована!',false);}catch(e){setRefStatus(text,false);}
   ta.remove();
 }
 
@@ -380,11 +419,12 @@ function shareRefLink(){
 
 function render(){
   document.getElementById('sndBtn').innerText=s.snd?'🔊':'🔇';
-  const displayNick=getTgNick();
+  const displayNick=resolveCurrentNick(tgU);
+  s.nick=displayNick;
   const nickEl=document.getElementById('userName');
   nickEl.innerText=displayNick;
   if(nickEl.parentElement){
-    nickEl.parentElement.title=tgU?('Аккаунт Telegram: '+displayNick+' (ID: '+pid+')'):'Открыто вне Telegram (гостевой режим)';
+    nickEl.parentElement.title=tgU?('Аккаунт Telegram: '+displayNick+' (ID: '+pid+')'):'Гость (вне Telegram)';
   }
   document.getElementById('balance').innerText=Math.floor(s.score).toLocaleString('ru-RU');
   document.getElementById('perSec').innerText=pass().toLocaleString('ru-RU');
